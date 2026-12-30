@@ -32,6 +32,11 @@ func SyncProcess(form models.SyncProcess) models.SyncProcess {
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 
+	// Run in its own process group so that, if cmd is a shell wrapping the
+	// real command (e.g. "sh -c ..."), a timeout can kill the whole tree
+	// instead of leaving an orphaned grandchild running past the deadline.
+	setProcessGroup(cmd)
+
 	start := time.Now()
 	form.StartTime = floatPtr(float64(time.Now().UnixNano()) / 1e9)
 
@@ -43,7 +48,7 @@ func SyncProcess(form models.SyncProcess) models.SyncProcess {
 
 	timeout := time.Duration(form.Timeout) * time.Second
 	timer := time.AfterFunc(timeout, func() {
-		_ = cmd.Process.Kill()
+		_ = killProcessGroup(cmd)
 	})
 
 	err := cmd.Wait()

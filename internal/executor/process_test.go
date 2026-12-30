@@ -39,6 +39,13 @@ func TestSyncProcessTimeoutKillsProcess(t *testing.T) {
 		t.Fatalf("expected no clean exit status for killed process, got %v", *result.Status)
 	}
 	if result.ElapsedTime == nil || *result.ElapsedTime >= 5.0 {
-		t.Fatalf("expected process to be killed before 5s, elapsed=%v", result.ElapsedTime)
+		t.Fatalf("expected process to be killed before 5s, elapsed=%v", derefElapsed(result.ElapsedTime))
 	}
+}
+
+func derefElapsed(f *float64) any {
+	if f == nil {
+		return nil
+	}
+	return *f
 }
