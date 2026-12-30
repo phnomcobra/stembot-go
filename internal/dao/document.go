@@ -8,6 +8,7 @@ package dao
 import (
 	"crypto/sha256"
 	"database/sql"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -28,37 +29,8 @@ const DefaultConnectionStr = "default.sqlite"
 // attributes, mirroring Python's RESERVED_ATTRIBUTES_NAMES.
 var ReservedAttributes = map[string]bool{"limit": true}
 
-const schemaSQL = `
-PRAGMA foreign_keys = ON;
-CREATE TABLE IF NOT EXISTS TBL_COLLECTIONS (
-    COLUUID VARCHAR(36),
-    NAME    VARCHAR(64) UNIQUE NOT NULL,
-    PRIMARY KEY (COLUUID)
-);
-CREATE TABLE IF NOT EXISTS TBL_OBJECTS (
-    OBJUUID VARCHAR(36),
-    COLUUID VARCHAR(36),
-    VALUE   TEXT NOT NULL,
-    PRIMARY KEY (OBJUUID),
-    FOREIGN KEY (COLUUID) REFERENCES TBL_COLLECTIONS(COLUUID) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS TBL_ATTRIBUTES (
-    COLUUID   VARCHAR(36),
-    ATTRIBUTE VARCHAR(64),
-    PATH      VARCHAR(64),
-    PRIMARY KEY (COLUUID, ATTRIBUTE),
-    FOREIGN KEY (COLUUID) REFERENCES TBL_COLLECTIONS(COLUUID) ON DELETE CASCADE
-);
-CREATE TABLE IF NOT EXISTS TBL_INDEX (
-    OBJUUID   VARCHAR(36),
-    COLUUID   VARCHAR(36),
-    ATTRIBUTE VARCHAR(64),
-    VALUE     VARCHAR(64),
-    PRIMARY KEY (OBJUUID, ATTRIBUTE),
-    FOREIGN KEY (OBJUUID) REFERENCES TBL_OBJECTS(OBJUUID) ON DELETE CASCADE,
-    FOREIGN KEY (COLUUID, ATTRIBUTE)
-        REFERENCES TBL_ATTRIBUTES(COLUUID, ATTRIBUTE) ON DELETE CASCADE
-);`
+//go:embed schema.sql
+var schemaSQL string
 
 // Document is the core SQLite-backed storage layer. All Collections and
 // Objects derived from the same ConnectionStr share one *sql.DB restricted
