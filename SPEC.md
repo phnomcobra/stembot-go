@@ -1,6 +1,6 @@
 # Implementation Spec
-
 This is to be a direct port of stembot-rust v3.1.0
+stembot-python and stembot-rust are compatible with one another.
 
 # Requirements
 1. Replicate the general project structure used for stembot-rust.
@@ -9,6 +9,8 @@ This is to be a direct port of stembot-rust v3.1.0
 4. Use godantic to model, decode, and serialize data structures.
 5. Create a similar docker compose file to deploy a mesh and exercise configuration.
 6. Implement the same supporting shell scripts to run, package, and control agents.
+7. Update the readme
+8. Start a change log beginning at 3.1.0
 
 # References
 1. stembot-rust (application to port)
