@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/phnomcobra/stembot-go/internal/cryptoutil"
+	"github.com/phnomcobra/stembot-go/internal/crypto"
 	"github.com/phnomcobra/stembot-go/internal/dao"
 	"github.com/phnomcobra/stembot-go/internal/models"
 )
@@ -100,7 +100,7 @@ func main() {
 	}
 
 	if *userKeyObjuuid != "" && *userKeyPassphrase != "" {
-		km, err := cryptoutil.NewKeyManager()
+		km, err := crypto.NewKeyManager()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "failed to initialize key manager:", err)
 			os.Exit(1)
@@ -169,7 +169,7 @@ func loadFromEnvironment(store *dao.KVStore) error {
 	agtuuid := os.Getenv("AGT_USER_KEY_AGTUUID")
 	switch {
 	case hasObjuuid && hasPassphrase:
-		km, err := cryptoutil.NewKeyManager()
+		km, err := crypto.NewKeyManager()
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/phnomcobra/stembot-go/internal/config"
-	"github.com/phnomcobra/stembot-go/internal/cryptoutil"
+	"github.com/phnomcobra/stembot-go/internal/crypto"
 	"github.com/phnomcobra/stembot-go/internal/models"
 ) // setupIsolatedAgent chdirs into a fresh temp directory so the file-backed
 // kvstore/keys/peers singletons don't pollute (or get polluted by) the repo
@@ -20,7 +20,7 @@ func setupIsolatedAgent(t *testing.T) (keyuuid string, key [32]byte) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 
-	km, err := cryptoutil.GlobalKeyManager()
+	km, err := crypto.GlobalKeyManager()
 	if err != nil {
 		t.Fatalf("GlobalKeyManager: %v", err)
 	}
@@ -38,7 +38,7 @@ func setupIsolatedAgent(t *testing.T) (keyuuid string, key [32]byte) {
 
 func encryptedRequest(t *testing.T, key [32]byte, keyuuid string, plaintext []byte) *http.Request {
 	t.Helper()
-	nonceArr, tag, ct, err := cryptoutil.Encrypt(key, plaintext)
+	nonceArr, tag, ct, err := crypto.Encrypt(key, plaintext)
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
@@ -63,7 +63,7 @@ func decryptResponse(t *testing.T, key [32]byte, resp *http.Response) []byte {
 	if err != nil {
 		t.Fatalf("read body: %v", err)
 	}
-	plain, err := cryptoutil.Decrypt(key, nonceBytes, tagBytes, body)
+	plain, err := crypto.Decrypt(key, nonceBytes, tagBytes, body)
 	if err != nil {
 		t.Fatalf("Decrypt: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestControlHandlerRejectsReplayedNonce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MarshalControlForm: %v", err)
 	}
-	nonceArr, tag, ct, err := cryptoutil.Encrypt(key, plaintext)
+	nonceArr, tag, ct, err := crypto.Encrypt(key, plaintext)
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}
@@ -139,7 +139,7 @@ func TestMpiHandlerPingRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MarshalNetworkMessage: %v", err)
 	}
-	nonceArr, tag, ct, err := cryptoutil.Encrypt(key, plaintext)
+	nonceArr, tag, ct, err := crypto.Encrypt(key, plaintext)
 	if err != nil {
 		t.Fatalf("Encrypt: %v", err)
 	}

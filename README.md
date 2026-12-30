@@ -8,13 +8,13 @@ See [SPEC.md](SPEC.md) for the porting requirements and [CHANGELOG.md](CHANGELOG
 
 ```
 cmd/
-  agt-server/      HTTP server: /control and /mpi endpoints, scheduled maintenance
-  agt-configure/    seeds the kvstore configuration and provisions user keys
-  agt-control/      CLI for peer management, remote execution, file transfer, benchmarking
+  agt-server/        HTTP server: /control and /mpi endpoints, scheduled maintenance
+  agt-configure/     seeds the kvstore configuration and provisions user keys
+  agt-control/       CLI for peer management, remote execution, file transfer, benchmarking
 internal/
-  models/           wire-format data structures (JSON-compatible with Rust/Python)
+  models/            wire-format data structures (JSON-compatible with Rust/Python)
   dao/               generic document-oriented SQLite store + query engine
-  cryptoutil/        AES-256-EAX, PBKDF2 user-key derivation, local key manager
+  crypto/            AES-256-EAX, PBKDF2 user-key derivation, local key manager
   nonce/             replay-attack protection
   collections/       shared collection singletons (messages, tickets, peers, routes, keys, kvstore)
   config/            agent configuration singleton (backed by the kvstore)
@@ -78,6 +78,6 @@ This builds the image and starts a 5-agent mesh (`g1`-`g5`) in a line topology (
 ## Design notes
 
 - SQLite access uses [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite) (pure Go, no CGO), unlike stembot-rust's CGO-bound `rusqlite`.
-- AES-256-EAX is hand-implemented in `internal/cryptoutil` (CMAC/OMAC per NIST SP 800-38B plus CTR mode from the standard library), since no mature Go EAX package exists; it is cross-checked against a PyCryptodome-generated test vector in `internal/cryptoutil/eax_test.go`.
+- AES-256-EAX is hand-implemented in `internal/crypto` (CMAC/OMAC per NIST SP 800-38B plus CTR mode from the standard library), since no mature Go EAX package exists; it is cross-checked against a PyCryptodome-generated test vector in `internal/crypto/eax_test.go`.
 - Request/response JSON validation at HTTP boundaries uses [`github.com/grahms/godantic`](https://pkg.go.dev/github.com/grahms/godantic); wire-format serialization uses `encoding/json` with custom marshal/unmarshal methods on the tagged-union types (`ControlForm`, `NetworkMessage`) to replicate Rust's internally-tagged enums / Python's discriminated unions.
 - Unlike stembot-rust, the local key-storage master key is always file-backed (no OS keyring integration), since this agent targets containerized/headless deployments.

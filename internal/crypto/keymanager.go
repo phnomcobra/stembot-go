@@ -1,4 +1,4 @@
-// Package cryptoutil (keymanager.go) implements local key lifecycle and
+// Package crypto (keymanager.go) implements local key lifecycle and
 // encrypted key storage, mirroring stembot-rust's crypto.rs.
 //
 // Simplification vs. stembot-rust: the master key is always stored in an
@@ -7,7 +7,7 @@
 // back to this file; since stembot-go targets containerized/headless
 // deployments (see docker-compose.yml) where an OS keyring is rarely
 // available anyway, only the file-backed path is implemented here.
-package cryptoutil
+package crypto
 
 import (
 	"crypto/sha256"
@@ -63,7 +63,7 @@ type KeyManager struct {
 func NewKeyManager() (*KeyManager, error) {
 	masterKey, err := loadOrCreateFileMasterKey(masterKeyPath())
 	if err != nil {
-		return nil, fmt.Errorf("cryptoutil: load master key: %w", err)
+		return nil, fmt.Errorf("crypto: load master key: %w", err)
 	}
 	keys, err := collections.OpenKeys()
 	if err != nil {

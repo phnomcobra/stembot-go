@@ -1,9 +1,9 @@
-// Package cryptoutil implements the AES-256-EAX authenticated encryption
+// Package crypto implements the AES-256-EAX authenticated encryption
 // used for the wire protocol and local key storage, matching the semantics
 // of stembot-rust's `eax` crate and stembot-python's PyCryptodome
 // AES.MODE_EAX (both implement the standard EAX construction from Bellare,
 // Rogaway & Wagner, so ciphertext/tag layout is interoperable).
-package cryptoutil
+package crypto
 
 import (
 	"crypto/aes"
@@ -131,7 +131,7 @@ func Encrypt(key [32]byte, plaintext []byte) (nonce [NonceSize]byte, tag []byte,
 func encryptWithNonce(key [32]byte, nonce, plaintext []byte) (tag []byte, ciphertext []byte, err error) {
 	block, err := aes.NewCipher(key[:])
 	if err != nil {
-		return nil, nil, fmt.Errorf("cryptoutil: bad key length: %w", err)
+		return nil, nil, fmt.Errorf("crypto: bad key length: %w", err)
 	}
 
 	n := omac(block, 0, nonce)
@@ -155,10 +155,10 @@ func encryptWithNonce(key [32]byte, nonce, plaintext []byte) (tag []byte, cipher
 func Decrypt(key [32]byte, nonce, tag, ciphertext []byte) ([]byte, error) {
 	block, err := aes.NewCipher(key[:])
 	if err != nil {
-		return nil, fmt.Errorf("cryptoutil: bad key length: %w", err)
+		return nil, fmt.Errorf("crypto: bad key length: %w", err)
 	}
 	if len(tag) != blockSize {
-		return nil, fmt.Errorf("cryptoutil: invalid tag length: expected %d bytes, got %d", blockSize, len(tag))
+		return nil, fmt.Errorf("crypto: invalid tag length: expected %d bytes, got %d", blockSize, len(tag))
 	}
 
 	n := omac(block, 0, nonce)
@@ -170,7 +170,7 @@ func Decrypt(key [32]byte, nonce, tag, ciphertext []byte) ([]byte, error) {
 		expected[i] = n[i] ^ h[i] ^ c[i]
 	}
 	if subtle.ConstantTimeCompare(expected, tag) != 1 {
-		return nil, fmt.Errorf("cryptoutil: decryption or MAC verification failed")
+		return nil, fmt.Errorf("crypto: decryption or MAC verification failed")
 	}
 
 	ctr := cipher.NewCTR(block, n)

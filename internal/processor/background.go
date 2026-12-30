@@ -4,7 +4,7 @@ import (
 	"log/slog"
 
 	"github.com/phnomcobra/stembot-go/internal/collections"
-	"github.com/phnomcobra/stembot-go/internal/cryptoutil"
+	"github.com/phnomcobra/stembot-go/internal/crypto"
 	"github.com/phnomcobra/stembot-go/internal/dao"
 	"github.com/phnomcobra/stembot-go/internal/executor"
 	"github.com/phnomcobra/stembot-go/internal/messaging"
@@ -96,7 +96,7 @@ func Advertizing() {
 // RotateAndExchangeKeys removes expired keys, rotates stale fallback keys,
 // and exchanges active keys with each directly connected peer.
 func RotateAndExchangeKeys() {
-	km, err := cryptoutil.GlobalKeyManager()
+	km, err := crypto.GlobalKeyManager()
 	if err != nil {
 		slog.Error("key manager initialization failed", "error", err)
 		return

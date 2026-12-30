@@ -14,7 +14,7 @@ import (
 
 	"github.com/phnomcobra/stembot-go/internal/collections"
 	"github.com/phnomcobra/stembot-go/internal/config"
-	"github.com/phnomcobra/stembot-go/internal/cryptoutil"
+	"github.com/phnomcobra/stembot-go/internal/crypto"
 	"github.com/phnomcobra/stembot-go/internal/dao"
 	"github.com/phnomcobra/stembot-go/internal/executor"
 	"github.com/phnomcobra/stembot-go/internal/messaging"
@@ -47,7 +47,7 @@ func ControlHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing header: Key-UUID", http.StatusBadRequest)
 		return
 	}
-	km, err := cryptoutil.GlobalKeyManager()
+	km, err := crypto.GlobalKeyManager()
 	if err != nil {
 		slog.Error("key manager unavailable", "error", err)
 		w.WriteHeader(http.StatusUnauthorized)
@@ -76,7 +76,7 @@ func ControlHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	plaintext, err := cryptoutil.Decrypt(key, nonceBytes, tagBytes, ct)
+	plaintext, err := crypto.Decrypt(key, nonceBytes, tagBytes, ct)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -123,7 +123,7 @@ func ControlHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	nonceOut, tagOut, ctOut, err := cryptoutil.Encrypt(key, rawResponse)
+	nonceOut, tagOut, ctOut, err := crypto.Encrypt(key, rawResponse)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -142,7 +142,7 @@ func MpiHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing header: Key-UUID", http.StatusBadRequest)
 		return
 	}
-	km, err := cryptoutil.GlobalKeyManager()
+	km, err := crypto.GlobalKeyManager()
 	if err != nil {
 		slog.Error("key manager unavailable", "error", err)
 		w.WriteHeader(http.StatusUnauthorized)
@@ -171,7 +171,7 @@ func MpiHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	plaintext, err := cryptoutil.Decrypt(key, nonceBytes, tagBytes, ct)
+	plaintext, err := crypto.Decrypt(key, nonceBytes, tagBytes, ct)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -209,7 +209,7 @@ func MpiHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	nonceOut, tagOut, ctOut, err := cryptoutil.Encrypt(key, rawResponse)
+	nonceOut, tagOut, ctOut, err := crypto.Encrypt(key, rawResponse)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -334,7 +334,7 @@ func ProcessControlForm(form models.ControlForm) models.ControlForm {
 		return f
 
 	case models.CreateUserKey:
-		km, err := cryptoutil.GlobalKeyManager()
+		km, err := crypto.GlobalKeyManager()
 		if err == nil {
 			if f.Passphrase != nil {
 				agt := ""
@@ -352,7 +352,7 @@ func ProcessControlForm(form models.ControlForm) models.ControlForm {
 		return f
 
 	case models.GetKeyMetadata:
-		km, err := cryptoutil.GlobalKeyManager()
+		km, err := crypto.GlobalKeyManager()
 		if err == nil {
 			var metadata []models.KeyMetadata
 			metadata, err = km.Describe()
@@ -537,7 +537,7 @@ func processNetworkMessage(message models.NetworkMessage) (models.NetworkMessage
 			return models.NetworkMessagesResponse{Messages: msgs, Dest: mm.Isrc}, true
 
 		case models.ExchangeKeys:
-			km, err := cryptoutil.GlobalKeyManager()
+			km, err := crypto.GlobalKeyManager()
 			if err == nil {
 				err = km.ProcessKeyDistributions(mm.Distributions, mm.Src)
 			}

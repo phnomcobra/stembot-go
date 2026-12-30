@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/phnomcobra/stembot-go/internal/config"
-	"github.com/phnomcobra/stembot-go/internal/cryptoutil"
+	"github.com/phnomcobra/stembot-go/internal/crypto"
 	"github.com/phnomcobra/stembot-go/internal/models"
 )
 
@@ -55,7 +55,7 @@ func (c *AgentClient) credentials() (string, [32]byte, error) {
 	if c.useFixed {
 		return c.keyuuid, c.key, nil
 	}
-	km, err := cryptoutil.GlobalKeyManager()
+	km, err := crypto.GlobalKeyManager()
 	if err != nil {
 		return "", [32]byte{}, err
 	}
@@ -67,7 +67,7 @@ func (c *AgentClient) send(plaintext []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	nonce, tag, ciphertext, err := cryptoutil.Encrypt(key, plaintext)
+	nonce, tag, ciphertext, err := crypto.Encrypt(key, plaintext)
 	if err != nil {
 		return nil, err
 	}
@@ -88,7 +88,7 @@ func (c *AgentClient) send(plaintext []byte) ([]byte, error) {
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusUnauthorized && !c.useFixed {
-		if km, err := cryptoutil.GlobalKeyManager(); err == nil {
+		if km, err := crypto.GlobalKeyManager(); err == nil {
 			_ = km.DeleteDistKey(keyuuid)
 		}
 	}
@@ -108,7 +108,7 @@ func (c *AgentClient) send(plaintext []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cryptoutil.Decrypt(key, respNonce, respTag, body)
+	return crypto.Decrypt(key, respNonce, respTag, body)
 }
 
 // SendControlForm sends a control form and returns the typed response.

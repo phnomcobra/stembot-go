@@ -1,6 +1,6 @@
-// Package cryptoutil also implements key derivation and the local key
+// Package crypto also implements key derivation and the local key
 // manager, mirroring stembot-rust's crypto.rs / stembot-python's crypto.py.
-package cryptoutil
+package crypto
 
 import (
 	"crypto/sha256"

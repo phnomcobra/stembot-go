@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/phnomcobra/stembot-go/internal/cryptoutil"
+	"github.com/phnomcobra/stembot-go/internal/crypto"
 	"github.com/phnomcobra/stembot-go/internal/models"
 )
 
@@ -26,11 +26,11 @@ func echoServer(t *testing.T, key [32]byte) *httptest.Server {
 		if err != nil {
 			t.Fatalf("read body: %v", err)
 		}
-		plain, err := cryptoutil.Decrypt(key, nonce, tag, body)
+		plain, err := crypto.Decrypt(key, nonce, tag, body)
 		if err != nil {
 			t.Fatalf("decrypt: %v", err)
 		}
-		respNonce, respTag, ct, err := cryptoutil.Encrypt(key, plain)
+		respNonce, respTag, ct, err := crypto.Encrypt(key, plain)
 		if err != nil {
 			t.Fatalf("encrypt: %v", err)
 		}
