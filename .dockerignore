@@ -1,0 +1,6 @@
+bin/
+log/
+*.sqlite
+*.sqlite.lock
+stembot-master.key
+school/

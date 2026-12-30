@@ -33,3 +33,9 @@ go.work.sum
 # .vscode/
 
 bin/
+
+# stembot runtime data
+*.sqlite
+*.sqlite.lock
+stembot-master.key
+*.log

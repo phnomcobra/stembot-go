@@ -1,0 +1,103 @@
+services:
+  g1:
+    build: .
+    expose:
+      - 8080
+    volumes:
+      - ./log/g1/:/log
+    environment:
+      - AGT_UUID=g1
+      - AGT_PORT=8080
+      - AGT_HOST=0.0.0.0
+      - AGT_LOG_LEVEL_API=error
+      - AGT_LOG_LEVEL_APP=info
+      - AGT_CLIENT_CONTROL_URL=http://127.0.0.1:8080/control
+      - AGT_WORKERS=2
+      - AGT_USER_KEY_OBJUUID=shared-user-key
+      - AGT_USER_KEY_PASSPHRASE=password
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        agt-configure --load-env
+        agt-configure --view
+        agt-control discover http://g2:8080/mpi --delay 10 &
+        agt-server 2>&1 | tee -a /log/agt-server.log
+  g2:
+    build: .
+    expose:
+      - 8080
+    volumes:
+      - ./log/g2/:/log
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        agt-configure --agtuuid g2 --port 8080 --host 0.0.0.0 --workers 2
+        agt-configure --client-local
+        agt-configure --user-key-objuuid shared-user-key --user-key-passphrase password
+        agt-configure --log-level-api error
+        agt-configure --log-level-app info
+        agt-control discover http://g1:8080/mpi --delay 10 &
+        agt-control discover http://g3:8080/mpi --delay 10 &
+        agt-server 2>&1 | tee -a /log/agt-server.log
+
+  g3:
+    build: .
+    expose:
+      - 8080
+    volumes:
+      - ./log/g3/:/log
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        agt-configure --agtuuid g3 --port 8080 --host 0.0.0.0 --workers 2
+        agt-configure --client-local
+        agt-configure --log-level-api error
+        agt-configure --log-level-app info
+        agt-control set-user-key g3 shared-user-key password --delay 10 &
+        agt-control discover http://g2:8080/mpi --delay 20 &
+        agt-server 2>&1 | tee -a /log/agt-server.log
+
+  g4:
+    build: .
+    expose:
+      - 8080
+    volumes:
+      - ./log/g4/:/log
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        agt-configure --agtuuid g4 --port 8080 --host 0.0.0.0 --workers 2
+        agt-configure --client-local
+        agt-configure --log-level-api error
+        agt-configure --log-level-app info
+        agt-control set-user-key g4 shared-user-key password --delay 10 &
+        agt-control discover http://g3:8080/mpi --polling --delay 20 &
+        agt-control discover http://g5:8080/mpi --delay 20 &
+        agt-server 2>&1 | tee -a /log/agt-server.log
+
+  g5:
+    build: .
+    expose:
+      - 8080
+    volumes:
+      - ./log/g5/:/log
+    command:
+      - bash
+      - -c
+      - |
+        set -e
+        agt-configure --agtuuid g5 --port 8080 --host 0.0.0.0 --workers 2
+        agt-configure --client-local
+        agt-configure --log-level-api error
+        agt-configure --log-level-app info
+        agt-control set-user-key g5 shared-user-key password --delay 10 &
+        agt-control discover http://g4:8080/mpi --delay 20 &
+        agt-server 2>&1 | tee -a /log/agt-server.log
