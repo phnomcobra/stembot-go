@@ -8,7 +8,7 @@ package dao
 import (
 	"crypto/sha256"
 	"database/sql"
-	_ "embed"
+	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -29,8 +29,45 @@ const DefaultConnectionStr = "default.sqlite"
 // attributes, mirroring Python's RESERVED_ATTRIBUTES_NAMES.
 var ReservedAttributes = map[string]bool{"limit": true}
 
-//go:embed schema.sql
-var schemaSQL string
+//go:embed sql/*.sql
+var sqlFiles embed.FS
+
+// mustLoadSQL reads a SQL statement embedded from internal/dao/sql/name; it
+// panics on failure since a missing file indicates a build-time packaging
+// error, not a runtime condition callers can recover from.
+func mustLoadSQL(name string) string {
+	b, err := sqlFiles.ReadFile("sql/" + name)
+	if err != nil {
+		panic(fmt.Sprintf("dao: missing embedded SQL file %q: %v", name, err))
+	}
+	return strings.TrimSpace(string(b))
+}
+
+var (
+	schemaSQL = mustLoadSQL("schema.sql")
+
+	vacuumSQL                       = mustLoadSQL("vacuum.sql")
+	insertObjectSQL                 = mustLoadSQL("insert_object.sql")
+	upsertObjectSQL                 = mustLoadSQL("upsert_object.sql")
+	selectAttributesByCollectionSQL = mustLoadSQL("select_attributes_by_collection.sql")
+	upsertIndexEntrySQL             = mustLoadSQL("upsert_index_entry.sql")
+	selectObjectValueSQL            = mustLoadSQL("select_object_value.sql")
+	deleteObjectSQL                 = mustLoadSQL("delete_object.sql")
+	findEqSQL                       = mustLoadSQL("find_eq.sql")
+	findNotEqSQL                    = mustLoadSQL("find_not_eq.sql")
+	selectIndexByAttributeSQL       = mustLoadSQL("select_index_by_attribute.sql")
+	findLikeSQL                     = mustLoadSQL("find_like.sql")
+	findNotLikeSQL                  = mustLoadSQL("find_not_like.sql")
+	selectObjectsByCollectionSQL    = mustLoadSQL("select_objects_by_collection.sql")
+	insertAttributeSQL              = mustLoadSQL("insert_attribute.sql")
+	deleteAttributeSQL              = mustLoadSQL("delete_attribute.sql")
+	deleteIndexByAttributeSQL       = mustLoadSQL("delete_index_by_attribute.sql")
+	insertCollectionSQL             = mustLoadSQL("insert_collection.sql")
+	deleteCollectionSQL             = mustLoadSQL("delete_collection.sql")
+	selectCollectionsSQL            = mustLoadSQL("select_collections.sql")
+	selectCollectionObjuuidsSQL     = mustLoadSQL("select_collection_objuuids.sql")
+	selectIndexEntriesSQL           = mustLoadSQL("select_index_entries.sql")
+)
 
 // Document is the core SQLite-backed storage layer. All Collections and
 // Objects derived from the same ConnectionStr share one *sql.DB restricted
@@ -93,7 +130,7 @@ func GetUUIDFromStr(seed string) string {
 // ── Maintenance ──────────────────────────────────────────────────────────────
 
 func (d *Document) Vacuum() error {
-	_, err := d.db.Exec(`VACUUM;`)
+	_, err := d.db.Exec(vacuumSQL)
 	return err
 }
 
@@ -120,7 +157,7 @@ func (d *Document) CreateObjectWithValue(coluuid, objuuid string, value json.Raw
 	if err != nil {
 		return err
 	}
-	_, err = d.db.Exec(`INSERT INTO TBL_OBJECTS (COLUUID, OBJUUID, VALUE) VALUES (?, ?, ?);`, coluuid, objuuid, string(body))
+	_, err = d.db.Exec(insertObjectSQL, coluuid, objuuid, string(body))
 	return err
 }
 
@@ -130,7 +167,7 @@ func (d *Document) CommitObject(coluuid, objuuid string, value json.RawMessage) 
 	if err != nil {
 		return err
 	}
-	if _, err := d.db.Exec(`INSERT OR REPLACE INTO TBL_OBJECTS (COLUUID, OBJUUID, VALUE) VALUES (?, ?, ?);`, coluuid, objuuid, string(body)); err != nil {
+	if _, err := d.db.Exec(upsertObjectSQL, coluuid, objuuid, string(body)); err != nil {
 		return err
 	}
 
@@ -139,7 +176,7 @@ func (d *Document) CommitObject(coluuid, objuuid string, value json.RawMessage) 
 		return nil // nothing to index if the body isn't valid JSON (shouldn't happen)
 	}
 
-	rows, err := d.db.Query(`SELECT ATTRIBUTE, PATH FROM TBL_ATTRIBUTES WHERE COLUUID = ?;`, coluuid)
+	rows, err := d.db.Query(selectAttributesByCollectionSQL, coluuid)
 	if err != nil {
 		return err
 	}
@@ -164,7 +201,7 @@ func (d *Document) CommitObject(coluuid, objuuid string, value json.RawMessage) 
 		if err != nil {
 			continue
 		}
-		_, _ = d.db.Exec(`INSERT OR REPLACE INTO TBL_INDEX (OBJUUID, COLUUID, ATTRIBUTE, VALUE) VALUES (?, ?, ?, ?);`, objuuid, coluuid, a.attribute, valStr)
+		_, _ = d.db.Exec(upsertIndexEntrySQL, objuuid, coluuid, a.attribute, valStr)
 	}
 	return nil
 }
@@ -172,7 +209,7 @@ func (d *Document) CommitObject(coluuid, objuuid string, value json.RawMessage) 
 // GetObjectValue returns the raw JSON body of objuuid.
 func (d *Document) GetObjectValue(objuuid string) (json.RawMessage, error) {
 	var text string
-	err := d.db.QueryRow(`SELECT VALUE FROM TBL_OBJECTS WHERE OBJUUID = ?;`, objuuid).Scan(&text)
+	err := d.db.QueryRow(selectObjectValueSQL, objuuid).Scan(&text)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("object not found: %s", objuuid)
 	}
@@ -183,7 +220,7 @@ func (d *Document) GetObjectValue(objuuid string) (json.RawMessage, error) {
 }
 
 func (d *Document) DeleteObject(objuuid string) error {
-	_, err := d.db.Exec(`DELETE FROM TBL_OBJECTS WHERE OBJUUID = ?;`, objuuid)
+	_, err := d.db.Exec(deleteObjectSQL, objuuid)
 	return err
 }
 
@@ -271,9 +308,9 @@ func intersect(lists [][]string) []string {
 func (d *Document) runQuery(coluuid, attribute string, op Operator, negate bool, subject string) ([]string, error) {
 	switch op {
 	case OpEq:
-		sqlStr := `SELECT OBJUUID FROM TBL_INDEX WHERE ATTRIBUTE = ? AND VALUE = ? AND COLUUID = ?;`
+		sqlStr := findEqSQL
 		if negate {
-			sqlStr = `SELECT OBJUUID FROM TBL_INDEX WHERE ATTRIBUTE = ? AND VALUE != ? AND COLUUID = ?;`
+			sqlStr = findNotEqSQL
 		}
 		return d.queryStrings(sqlStr, attribute, subject, coluuid)
 	case OpContains:
@@ -283,7 +320,7 @@ func (d *Document) runQuery(coluuid, attribute string, op Operator, negate bool,
 	case OpEndswith:
 		return d.likeQuery(coluuid, attribute, "%"+subject, negate)
 	default:
-		rows, err := d.db.Query(`SELECT OBJUUID, VALUE FROM TBL_INDEX WHERE ATTRIBUTE = ? AND COLUUID = ?;`, attribute, coluuid)
+		rows, err := d.db.Query(selectIndexByAttributeSQL, attribute, coluuid)
 		if err != nil {
 			return nil, err
 		}
@@ -303,9 +340,9 @@ func (d *Document) runQuery(coluuid, attribute string, op Operator, negate bool,
 }
 
 func (d *Document) likeQuery(coluuid, attribute, pattern string, negate bool) ([]string, error) {
-	sqlStr := `SELECT OBJUUID FROM TBL_INDEX WHERE ATTRIBUTE = ? AND VALUE LIKE ? AND COLUUID = ?;`
+	sqlStr := findLikeSQL
 	if negate {
-		sqlStr = `SELECT OBJUUID FROM TBL_INDEX WHERE ATTRIBUTE = ? AND VALUE NOT LIKE ? AND COLUUID = ?;`
+		sqlStr = findNotLikeSQL
 	}
 	return d.queryStrings(sqlStr, attribute, pattern, coluuid)
 }
@@ -355,7 +392,7 @@ func matchOperator(op Operator, value, subject string) bool {
 // ── Attributes ───────────────────────────────────────────────────────────────
 
 func (d *Document) ListAttributes(coluuid string) ([]Query, error) {
-	rows, err := d.db.Query(`SELECT ATTRIBUTE, PATH FROM TBL_ATTRIBUTES WHERE COLUUID = ?;`, coluuid)
+	rows, err := d.db.Query(selectAttributesByCollectionSQL, coluuid)
 	if err != nil {
 		return nil, err
 	}
@@ -375,11 +412,11 @@ func (d *Document) CreateAttribute(coluuid, attribute, path string) error {
 	if ReservedAttributes[attribute] {
 		return fmt.Errorf("%q is a reserved attribute name and cannot be used as a collection attribute", attribute)
 	}
-	if _, err := d.db.Exec(`INSERT INTO TBL_ATTRIBUTES (COLUUID, ATTRIBUTE, PATH) VALUES (?, ?, ?);`, coluuid, attribute, path); err != nil {
+	if _, err := d.db.Exec(insertAttributeSQL, coluuid, attribute, path); err != nil {
 		return err
 	}
 
-	rows, err := d.db.Query(`SELECT OBJUUID, VALUE FROM TBL_OBJECTS WHERE COLUUID = ?;`, coluuid)
+	rows, err := d.db.Query(selectObjectsByCollectionSQL, coluuid)
 	if err != nil {
 		return err
 	}
@@ -408,7 +445,7 @@ func (d *Document) CreateAttribute(coluuid, attribute, path string) error {
 		if err != nil {
 			continue
 		}
-		_, _ = d.db.Exec(`INSERT OR REPLACE INTO TBL_INDEX (OBJUUID, COLUUID, ATTRIBUTE, VALUE) VALUES (?, ?, ?, ?);`, ov.objuuid, coluuid, attribute, valStr)
+		_, _ = d.db.Exec(upsertIndexEntrySQL, ov.objuuid, coluuid, attribute, valStr)
 	}
 	return nil
 }
@@ -417,10 +454,10 @@ func (d *Document) DeleteAttribute(coluuid, attribute string) error {
 	if ReservedAttributes[attribute] {
 		return fmt.Errorf("%q is a reserved attribute name and cannot be deleted", attribute)
 	}
-	if _, err := d.db.Exec(`DELETE FROM TBL_ATTRIBUTES WHERE COLUUID = ? AND ATTRIBUTE = ?;`, coluuid, attribute); err != nil {
+	if _, err := d.db.Exec(deleteAttributeSQL, coluuid, attribute); err != nil {
 		return err
 	}
-	_, err := d.db.Exec(`DELETE FROM TBL_INDEX WHERE ATTRIBUTE = ? AND COLUUID = ?;`, attribute, coluuid)
+	_, err := d.db.Exec(deleteIndexByAttributeSQL, attribute, coluuid)
 	return err
 }
 
@@ -428,7 +465,7 @@ func (d *Document) DeleteAttribute(coluuid, attribute string) error {
 
 func (d *Document) CreateCollection(name string) (string, error) {
 	coluuid := GetUUID()
-	_, err := d.db.Exec(`INSERT INTO TBL_COLLECTIONS (COLUUID, NAME) VALUES (?, ?);`, coluuid, name)
+	_, err := d.db.Exec(insertCollectionSQL, coluuid, name)
 	if err != nil {
 		return "", err
 	}
@@ -436,12 +473,12 @@ func (d *Document) CreateCollection(name string) (string, error) {
 }
 
 func (d *Document) DeleteCollection(coluuid string) error {
-	_, err := d.db.Exec(`DELETE FROM TBL_COLLECTIONS WHERE COLUUID = ?;`, coluuid)
+	_, err := d.db.Exec(deleteCollectionSQL, coluuid)
 	return err
 }
 
 func (d *Document) ListCollections() (map[string]string, error) {
-	rows, err := d.db.Query(`SELECT NAME, COLUUID FROM TBL_COLLECTIONS;`)
+	rows, err := d.db.Query(selectCollectionsSQL)
 	if err != nil {
 		return nil, err
 	}
@@ -458,13 +495,13 @@ func (d *Document) ListCollections() (map[string]string, error) {
 }
 
 func (d *Document) ListCollectionObjects(coluuid string) ([]string, error) {
-	return d.queryStrings(`SELECT OBJUUID FROM TBL_OBJECTS WHERE COLUUID = ?;`, coluuid)
+	return d.queryStrings(selectCollectionObjuuidsSQL, coluuid)
 }
 
 // ── Indexes ──────────────────────────────────────────────────────────────────
 
 func (d *Document) ListIndexEntries(coluuid, attribute string) ([]Query, error) {
-	rows, err := d.db.Query(`SELECT OBJUUID, VALUE FROM TBL_INDEX WHERE COLUUID = ? AND ATTRIBUTE = ?;`, coluuid, attribute)
+	rows, err := d.db.Query(selectIndexEntriesSQL, coluuid, attribute)
 	if err != nil {
 		return nil, err
 	}
