@@ -11,6 +11,7 @@ stembot-python and stembot-rust are compatible with one another.
 6. Implement the same supporting shell scripts to run, package, and control agents.
 7. Update the readme
 8. Start a change log beginning at 3.1.0
+9. Preserve the school folder and supporting shell scripts.
 
 # References
 1. stembot-rust (application to port)
