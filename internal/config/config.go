@@ -91,9 +91,9 @@ func Load() models.Config {
 		LogLevelAPI:        logLevelAPI,
 		PeerTimeoutSecs:    kvU32(store, "peer_timeout_secs", 60),
 		PeerRefreshSecs:    kvU32(store, "peer_refresh_secs", 30),
-		MaxWeight:          kvU32(store, "max_weight", 600),
-		TicketTimeoutSecs:  kvU32(store, "ticket_timeout_secs", 600),
-		MessageTimeoutSecs: kvU32(store, "message_timeout_secs", 600),
+		MaxWeight:          kvU32(store, "max_weight", 60),
+		TicketTimeoutSecs:  kvU32(store, "ticket_timeout_secs", 60),
+		MessageTimeoutSecs: kvU32(store, "message_timeout_secs", 60),
 	}
 }
 
@@ -108,9 +108,9 @@ func defaultConfig() models.Config {
 		LogLevelAPI:        models.LogLevelInfo,
 		PeerTimeoutSecs:    60,
 		PeerRefreshSecs:    30,
-		MaxWeight:          600,
-		TicketTimeoutSecs:  600,
-		MessageTimeoutSecs: 600,
+		MaxWeight:          60,
+		TicketTimeoutSecs:  60,
+		MessageTimeoutSecs: 60,
 	}
 }
 
