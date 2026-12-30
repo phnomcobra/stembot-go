@@ -44,8 +44,7 @@ func mustLoadSQL(name string) string {
 }
 
 var (
-	schemaSQL = mustLoadSQL("schema.sql")
-
+	schemaSQL                       = mustLoadSQL("schema.sql")
 	vacuumSQL                       = mustLoadSQL("vacuum.sql")
 	insertObjectSQL                 = mustLoadSQL("insert_object.sql")
 	upsertObjectSQL                 = mustLoadSQL("upsert_object.sql")
@@ -92,10 +91,30 @@ var debianPaths bool
 // SetDebianPaths toggles whether DbPath places databases under /var/agt/.
 func SetDebianPaths(enabled bool) { debianPaths = enabled }
 
+// sqliteBusyTimeoutMS bounds how long a connection waits for a SQLITE_BUSY
+// lock held by another connection to clear before giving up. File-backed
+// databases (kvstore.sqlite, keys.sqlite, peers.sqlite, ...) are commonly
+// opened concurrently by several short-lived CLI processes (agt-configure,
+// agt-control) alongside the long-running agt-server; without this, a lock
+// held by one process makes every other process fail instantly instead of
+// waiting briefly for it to clear.
+const sqliteBusyTimeoutMS = 60000
+
+// withBusyTimeout appends a _pragma=busy_timeout(...) parameter to a SQLite
+// DSN, merging with any query string connectionStr already has (e.g. the
+// in-memory "file:name?mode=memory&cache=shared" DSNs in internal/collections).
+func withBusyTimeout(connectionStr string) string {
+	sep := "?"
+	if strings.Contains(connectionStr, "?") {
+		sep = "&"
+	}
+	return fmt.Sprintf("%s%s_pragma=busy_timeout(%d)", connectionStr, sep, sqliteBusyTimeoutMS)
+}
+
 // NewDocument opens (creating if necessary) the SQLite database identified
 // by connectionStr and ensures the schema exists.
 func NewDocument(connectionStr string) (*Document, error) {
-	db, err := sql.Open("sqlite", connectionStr)
+	db, err := sql.Open("sqlite", withBusyTimeout(connectionStr))
 	if err != nil {
 		return nil, fmt.Errorf("dao: open %q: %w", connectionStr, err)
 	}

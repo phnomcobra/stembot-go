@@ -17,6 +17,10 @@ import (
 )
 
 func every(d time.Duration, f func()) {
+	if d <= 0 {
+		slog.Warn("skipping scheduled task: non-positive interval", "interval", d)
+		return
+	}
 	go func() {
 		ticker := time.NewTicker(d)
 		defer ticker.Stop()

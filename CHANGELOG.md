@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 - `docker-compose.yml` and `Dockerfile` reproducing stembot-rust's 5-agent (`r1`-`r5`) mesh demonstration, plus `scripts/agt-control.sh`, `scripts/run.sh`, and `scripts/build-deb.sh`.
 - Unit tests ported from stembot-rust/stembot-python as data contracts, including a byte-exact cross-check of the AES-256-EAX implementation against a PyCryptodome-generated test vector and of PBKDF2 user-key derivation against the stembot-rust fixture.
 
+### Fixed
+- `dao.NewDocument` now sets a 5s SQLite `busy_timeout` on every connection, so file-backed databases (`kvstore.sqlite`, `keys.sqlite`, `peers.sqlite`, ...) opened concurrently by multiple processes (e.g. `agt-configure`/`agt-control` CLI invocations alongside the long-running `agt-server`) wait for a lock to clear instead of failing instantly with `SQLITE_BUSY`.
+- `agt-server`'s `every` scheduler now skips (and logs a warning for) a non-positive interval instead of panicking with "non-positive interval for NewTicker", which could previously crash the server when a timeout config value was unset or failed to load.
+
 ### Notes
 - SQLite access uses `modernc.org/sqlite` (pure Go, no CGO) rather than a C SQLite binding, simplifying cross-compilation and container builds.
 - Request/response JSON validation at HTTP boundaries uses `github.com/grahms/godantic`; wire-format serialization uses `encoding/json` with custom `MarshalJSON`/`UnmarshalJSON` on the tagged-union types (`ControlForm`, `NetworkMessage`) to replicate Rust's internally-tagged enum / Python's discriminated union encoding.
