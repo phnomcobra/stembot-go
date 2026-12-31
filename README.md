@@ -2,8 +2,6 @@
 
 A Go port of [stembot-rust v3.1.0](https://github.com/phnomcobra/stembot-rust/releases/tag/v3.1.0), wire- and protocol-compatible with [stembot-rust](https://github.com/phnomcobra/stembot-rust) and [stembot-python](https://github.com/phnomcobra/stembot-python). Stembot is a distributed agent framework: each agent runs an encrypted HTTP server, exchanges messages and tickets with peers over a self-healing mesh (gateway routing, route advertisements, peer discovery), and executes remote commands, file transfers, and benchmarks on behalf of a control CLI.
 
-See [SPEC.md](SPEC.md) for the porting requirements and [CHANGELOG.md](CHANGELOG.md) for release notes.
-
 ## Project layout
 
 ```
