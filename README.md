@@ -24,7 +24,6 @@ internal/
   ticketing/         ticket lifecycle and hop tracing
   processor/         HTTP handlers, control-form dispatch, message routing, background tasks
   cli/               agt-control subcommand implementations
-school/              unrelated coursework, preserved as-is
 scripts/             build/run scripts (agt-control.sh, run.sh, build-deb.sh, build-school.sh, run-school.sh)
 etc/                 systemd unit file for packaged deployments
 ```
