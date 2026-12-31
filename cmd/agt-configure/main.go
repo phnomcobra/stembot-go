@@ -184,9 +184,13 @@ func loadFromEnvironment(store *dao.KVStore) error {
 }
 
 func displayConfig(store *dao.KVStore) {
+	all, err := store.GetAll()
+	if err != nil {
+		all = nil
+	}
 	get := func(key string) string {
-		raw, err := store.Get(key, nil)
-		if err != nil || raw == nil || string(raw) == "null" {
+		raw, ok := all[key]
+		if !ok || raw == nil || string(raw) == "null" {
 			return "(not set)"
 		}
 		var v any

@@ -31,7 +31,7 @@ func Get() models.Config {
 func kvStr(store kvGetter, key, def string) string {
 	defJSON, _ := json.Marshal(def)
 	raw, err := store.Get(key, defJSON)
-	if err != nil {
+	if err != nil || raw == nil || string(raw) == "null" {
 		return def
 	}
 	var s string
@@ -44,7 +44,7 @@ func kvStr(store kvGetter, key, def string) string {
 func kvU32(store kvGetter, key string, def uint32) uint32 {
 	defJSON, _ := json.Marshal(def)
 	raw, err := store.Get(key, defJSON)
-	if err != nil {
+	if err != nil || raw == nil || string(raw) == "null" {
 		return def
 	}
 	var n uint32
