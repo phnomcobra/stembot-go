@@ -30,7 +30,7 @@ etc/                 systemd unit file for packaged deployments
 
 ## Building
 
-Requires Go 1.23+.
+Requires Go 1.27+.
 
 ```sh
 go build ./...
