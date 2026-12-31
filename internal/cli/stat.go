@@ -88,7 +88,7 @@ func CmdStat(client *executor.AgentClient, agtuuid string, timeoutSecs uint64) e
 			if k.Agtuuid != nil {
 				agt = *k.Agtuuid
 			}
-			fmt.Printf("  %-6s %-38s %-38s %.0fs\n", k.Type, k.Objuuid, agt, k.Ttl)
+			fmt.Printf("  %-6s %-38s %-38s %s\n", k.Type, k.Objuuid, agt, formatTTL(k.Ttl))
 		}
 	}
 
@@ -103,4 +103,20 @@ func CmdStat(client *executor.AgentClient, agtuuid string, timeoutSecs uint64) e
 
 	fmt.Println(Border70())
 	return nil
+}
+
+// formatTTL renders ttlSecs with the coarsest unit that keeps it readable:
+// seconds below a minute, minutes below an hour, hours below a day, and
+// days otherwise.
+func formatTTL(ttlSecs float64) string {
+	switch {
+	case ttlSecs < 60:
+		return fmt.Sprintf("%.0fs", ttlSecs)
+	case ttlSecs < 3600:
+		return fmt.Sprintf("%.1fm", ttlSecs/60)
+	case ttlSecs < 86400:
+		return fmt.Sprintf("%.1fh", ttlSecs/3600)
+	default:
+		return fmt.Sprintf("%.1fd", ttlSecs/86400)
+	}
 }
