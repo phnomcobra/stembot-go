@@ -2,6 +2,7 @@ package processor
 
 import (
 	"log/slog"
+	"sync"
 
 	"github.com/phnomcobra/stembot-go/internal/collections"
 	"github.com/phnomcobra/stembot-go/internal/crypto"
@@ -11,6 +12,17 @@ import (
 	"github.com/phnomcobra/stembot-go/internal/models"
 	"github.com/phnomcobra/stembot-go/internal/peering"
 )
+
+// pollInFlight tracks peer URLs with a currently-outstanding poll request.
+// Polling runs every second regardless of whether earlier polls completed,
+// so without this guard a peer that responds slowly (e.g. because it is
+// already overloaded) accumulates an ever-growing number of concurrent
+// outstanding poll goroutines/connections from this agent, which further
+// slows the peer down and compounds every tick until it runs out of
+// resources and crashes. Skipping a tick whenever the previous poll to that
+// same peer hasn't finished yet bounds concurrency to one in-flight poll
+// per peer and breaks that feedback loop.
+var pollInFlight sync.Map // map[string]struct{}
 
 // Replay replays pending network messages stored without a specific destination.
 func Replay() {
@@ -41,14 +53,19 @@ func Polling() {
 	}
 	for _, obj := range peerObjs {
 		peer := obj.Value
+		if peer.URL == nil {
+			continue
+		}
+		url := *peer.URL
+		if _, alreadyPolling := pollInFlight.LoadOrStore(url, struct{}{}); alreadyPolling {
+			continue
+		}
 		go func() {
-			if peer.URL == nil {
-				return
-			}
-			client := executor.NewAgentClient(*peer.URL)
+			defer pollInFlight.Delete(url)
+			client := executor.NewAgentClient(url)
 			resp, err := client.SendNetworkMessage(models.NetworkMessagesRequest{})
 			if err != nil {
-				slog.Error("poll error", "url", *peer.URL, "error", err)
+				slog.Error("poll error", "url", url, "error", err)
 				return
 			}
 			switch m := resp.(type) {
