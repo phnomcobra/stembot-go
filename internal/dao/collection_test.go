@@ -159,6 +159,61 @@ func TestPopDeletesMatches(t *testing.T) {
 	}
 }
 
+// TestPopDoesNotResurrectAlreadyRemovedObjects guards against a regression
+// where popping an objuuid whose row was already deleted (e.g. by a
+// concurrent Pop racing on overlapping query results) would silently
+// fabricate a new zero-value placeholder object instead of skipping it, and
+// could trip the TBL_OBJECTS.OBJUUID unique constraint under real
+// concurrency.
+func TestPopDoesNotResurrectAlreadyRemovedObjects(t *testing.T) {
+	col := makeFruitCollection(t)
+	ids, err := col.FindObjuuids([]Query{{"color", "red"}})
+	if err != nil {
+		t.Fatalf("FindObjuuids: %v", err)
+	}
+	if len(ids) != 1 {
+		t.Fatalf("expected 1 match, got %d", len(ids))
+	}
+
+	first, err := col.loadAll(ids, true)
+	if err != nil {
+		t.Fatalf("loadAll (first): %v", err)
+	}
+	if len(first) != 1 {
+		t.Fatalf("expected 1 object on first pop, got %d", len(first))
+	}
+
+	// Simulate a second, racing caller that queried the same (now stale)
+	// objuuid before the first caller's delete landed.
+	second, err := col.loadAll(ids, true)
+	if err != nil {
+		t.Fatalf("loadAll (second): %v", err)
+	}
+	if len(second) != 0 {
+		t.Fatalf("expected 0 objects for an already-removed objuuid, got %d", len(second))
+	}
+	if n := findLen(t, col, nil); n != 3 {
+		t.Fatalf("expected 3 remaining, got %d", n)
+	}
+}
+
+func TestLoadObjectDoesNotCreateMissingObject(t *testing.T) {
+	col := makeFruitCollection(t)
+	missing := uuid.NewString()
+	if _, err := LoadObject[Fruit](col.Coluuid, missing, col.doc); err == nil {
+		t.Fatalf("expected an error loading a missing object")
+	}
+	ids, err := col.ListObjuuids()
+	if err != nil {
+		t.Fatalf("ListObjuuids: %v", err)
+	}
+	for _, id := range ids {
+		if id == missing {
+			t.Fatalf("LoadObject must not create a placeholder for a missing objuuid")
+		}
+	}
+}
+
 func TestReadKeyAtPath(t *testing.T) {
 	var doc any
 	jsonVal := map[string]any{

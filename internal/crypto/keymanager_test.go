@@ -1,7 +1,9 @@
 package crypto
 
 import (
+	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -77,5 +79,28 @@ func TestAutoKeysDistributeAndImportAsPeerKeys(t *testing.T) {
 	}
 	if recipientKey != wantKey {
 		t.Fatalf("recipient key mismatch")
+	}
+}
+
+// TestCreateKeyDistributionsEmptyEncodesAsEmptyList guards against a
+// regression where an agent with no unexpired automatic keys would send
+// peers {"distributions": null} instead of {"distributions": []}, which
+// other stembot implementations (Rust serde, Python pydantic) reject as a
+// type error during key exchange.
+func TestCreateKeyDistributionsEmptyEncodesAsEmptyList(t *testing.T) {
+	m := testManager(t)
+	dists, err := m.CreateKeyDistributions()
+	if err != nil {
+		t.Fatalf("CreateKeyDistributions: %v", err)
+	}
+	if dists == nil {
+		t.Fatalf("expected a non-nil empty slice, got nil")
+	}
+	raw, err := json.Marshal(models.ExchangeKeys{Distributions: dists, Src: "g1"})
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if !strings.Contains(string(raw), `"distributions":[]`) {
+		t.Fatalf("expected distributions to encode as [], got %s", raw)
 	}
 }

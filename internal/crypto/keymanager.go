@@ -289,7 +289,7 @@ func (m *KeyManager) CreateKeyDistributions() ([]models.KeyDistribution, error) 
 	if err != nil {
 		return nil, err
 	}
-	var out []models.KeyDistribution
+	out := []models.KeyDistribution{}
 	now := unixNow()
 	for _, k := range all {
 		if k.Value.Type != models.KeyTypeAuto || k.Value.ExpireTime <= now {
