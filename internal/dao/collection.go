@@ -152,14 +152,19 @@ func (c *Collection[T]) PopLimited(queries []Query, limit int) ([]*Object[T], er
 func (c *Collection[T]) loadAll(objuuids []string, remove bool) ([]*Object[T], error) {
 	objects := make([]*Object[T], 0, len(objuuids))
 	for _, objuuid := range objuuids {
-		obj, err := LoadObject[T](c.Coluuid, objuuid, c.doc)
+		var (
+			obj *Object[T]
+			err error
+		)
+		if remove {
+			obj, err = PopObject[T](c.Coluuid, objuuid, c.doc)
+		} else {
+			obj, err = LoadObject[T](c.Coluuid, objuuid, c.doc)
+		}
 		if err != nil {
 			slog.Warn("discarding invalid object", "objuuid", objuuid, "error", err)
 		} else {
 			objects = append(objects, obj)
-		}
-		if remove {
-			_ = c.doc.DeleteObject(objuuid)
 		}
 	}
 	return objects, nil

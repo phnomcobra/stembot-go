@@ -52,6 +52,7 @@ var (
 	upsertIndexEntrySQL             = mustLoadSQL("upsert_index_entry.sql")
 	selectObjectValueSQL            = mustLoadSQL("select_object_value.sql")
 	deleteObjectSQL                 = mustLoadSQL("delete_object.sql")
+	popObjectSQL                    = mustLoadSQL("pop_object.sql")
 	findEqSQL                       = mustLoadSQL("find_eq.sql")
 	findNotEqSQL                    = mustLoadSQL("find_not_eq.sql")
 	selectIndexByAttributeSQL       = mustLoadSQL("select_index_by_attribute.sql")
@@ -229,6 +230,28 @@ func (d *Document) CommitObject(coluuid, objuuid string, value json.RawMessage) 
 func (d *Document) GetObjectValue(objuuid string) (json.RawMessage, error) {
 	var text string
 	err := d.db.QueryRow(selectObjectValueSQL, objuuid).Scan(&text)
+	if err == sql.ErrNoRows {
+		return nil, fmt.Errorf("object not found: %s", objuuid)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(text), nil
+}
+
+// PopObjectValue atomically deletes objuuid and returns the raw JSON body it
+// held, in a single statement (DELETE ... RETURNING). This closes the race
+// that a separate GetObjectValue-then-DeleteObject pair leaves open: when
+// several callers fetch the same objuuid from a query result (e.g.
+// Collection.loadAll draining overlapping Find/Pop calls), a plain
+// read-then-delete lets more than one caller observe the row as present
+// before any of them removes it. With an atomic delete, only the one
+// caller whose DELETE actually matched a row gets the value back; every
+// other concurrent caller for the same objuuid gets "object not found"
+// without needing a prior, separately-racy read.
+func (d *Document) PopObjectValue(objuuid string) (json.RawMessage, error) {
+	var text string
+	err := d.db.QueryRow(popObjectSQL, objuuid).Scan(&text)
 	if err == sql.ErrNoRows {
 		return nil, fmt.Errorf("object not found: %s", objuuid)
 	}

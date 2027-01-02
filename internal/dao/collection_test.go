@@ -2,6 +2,8 @@ package dao
 
 import (
 	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
@@ -194,6 +196,43 @@ func TestPopDoesNotResurrectAlreadyRemovedObjects(t *testing.T) {
 	}
 	if n := findLen(t, col, nil); n != 3 {
 		t.Fatalf("expected 3 remaining, got %d", n)
+	}
+}
+
+// TestPopObjectIsAtomicUnderConcurrency guards against a subtler version of
+// the same race: with a separate read-then-delete, two concurrent poppers
+// of the same objuuid could each successfully read the object before either
+// deleted it, both believing they now own it (e.g. duplicate message
+// delivery), not just both losing to a warning. PopObject's single
+// DELETE ... RETURNING statement guarantees only one concurrent caller for
+// a given objuuid can ever get the value back.
+func TestPopObjectIsAtomicUnderConcurrency(t *testing.T) {
+	col := makeFruitCollection(t)
+	obj, err := col.GetObject("")
+	if err != nil {
+		t.Fatalf("GetObject: %v", err)
+	}
+	obj.Value = Fruit{Name: "kiwi", Color: "brown"}
+	if err := obj.Commit(); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+	objuuid := obj.Objuuid
+
+	const attempts = 50
+	var wg sync.WaitGroup
+	var successes int32
+	for i := 0; i < attempts; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := PopObject[Fruit](col.Coluuid, objuuid, col.doc); err == nil {
+				atomic.AddInt32(&successes, 1)
+			}
+		}()
+	}
+	wg.Wait()
+	if successes != 1 {
+		t.Fatalf("expected exactly 1 successful concurrent pop of %d attempts, got %d", attempts, successes)
 	}
 }
 

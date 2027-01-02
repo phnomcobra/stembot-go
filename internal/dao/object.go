@@ -59,6 +59,24 @@ func LoadObject[T any](coluuid, objuuid string, doc *Document) (*Object[T], erro
 	return &Object[T]{Objuuid: objuuid, Coluuid: coluuid, Value: value, doc: doc}, nil
 }
 
+// PopObject atomically deletes and loads an object that is expected to
+// already exist, returning an error if it does not (including if a
+// concurrent caller already popped it first). Use this instead of
+// LoadObject followed by a separate delete whenever the load is meant to
+// consume the object, since the separate steps would otherwise race with
+// concurrent poppers of the same objuuid.
+func PopObject[T any](coluuid, objuuid string, doc *Document) (*Object[T], error) {
+	raw, err := doc.PopObjectValue(objuuid)
+	if err != nil {
+		return nil, err
+	}
+	var value T
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return nil, fmt.Errorf("dao: decoding object %s: %w", objuuid, err)
+	}
+	return &Object[T]{Objuuid: objuuid, Coluuid: coluuid, Value: value, doc: doc}, nil
+}
+
 // Commit persists the current state of o.Value.
 func (o *Object[T]) Commit() error {
 	raw, err := json.Marshal(o.Value)
